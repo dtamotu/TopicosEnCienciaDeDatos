@@ -1,0 +1,21 @@
+{
+  "dataset": "Dataset 2 - BAU + emergencia",
+  "file": "yjmob100k-dataset2.csv",
+  "rows_read": 29389749,
+  "unique_users": 25000,
+  "nulls": {
+    "user_id": 0,
+    "day": 0,
+    "timeslot": 0,
+    "x": 0,
+    "y": 0
+  },
+  "range_errors": {
+    "day_fuera_0_74": 0,
+    "timeslot_fuera_0_47": 0,
+    "x_fuera_1_200": 0,
+    "y_fuera_1_200": 0
+  },
+  "max_rows_mode": null,
+  "chunksize": 1000000
+}
