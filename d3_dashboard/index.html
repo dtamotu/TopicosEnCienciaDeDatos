@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YJMob100K D3 Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">YJMob100K</p>
+      <h1>Dashboard exploratorio</h1>
+    </div>
+    <div class="controls">
+      <label>
+        Dataset
+        <select id="dataset-select"></select>
+      </label>
+      <label class="check-control">
+        <input id="exclude-day-27" type="checkbox">
+        Excluir día 27
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Secciones">
+    <button class="tab active" data-tab="summary">Resumen</button>
+    <button class="tab" data-tab="temporal">Temporal</button>
+    <button class="tab" data-tab="spatial">Espacial</button>
+    <button class="tab" data-tab="poi">POI</button>
+    <button class="tab" data-tab="user">Usuario</button>
+    <button class="tab" data-tab="emergency">Emergencia</button>
+    <button class="tab" data-tab="hypothesis">Hipótesis</button>
+  </nav>
+
+  <main>
+    <p id="status" class="status"></p>
+
+    <section id="panel-summary" class="panel active">
+      <div id="summary-metrics" class="metrics"></div>
+      <div id="day27-note" class="note"></div>
+      <div id="summary-table"></div>
+    </section>
+
+    <section id="panel-temporal" class="panel">
+      <div class="chart-block"><h2>Pings y usuarios activos por día</h2><div id="daily-line"></div></div>
+      <div class="chart-grid">
+        <div class="chart-block"><h2>Pings por timeslot</h2><div id="timeslot-bar"></div></div>
+        <div class="chart-block"><h2>Día vs timeslot</h2><div id="day-timeslot-heatmap"></div></div>
+      </div>
+    </section>
+
+    <section id="panel-spatial" class="panel">
+      <div class="range-row">
+        <label for="top-cells">Top celdas</label>
+        <input id="top-cells" type="range" min="10" max="200" step="10" value="50">
+        <output id="top-cells-value">50</output>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-block"><h2>Mapa de calor espacial</h2><div id="spatial-heatmap"></div></div>
+        <div class="chart-block"><h2>Celdas más visitadas</h2><div id="top-cells-bar"></div></div>
+      </div>
+    </section>
+
+    <section id="panel-poi" class="panel">
+      <div class="chart-grid">
+        <div class="chart-block"><h2>POI por celda vs pings</h2><div id="poi-scatter"></div></div>
+        <div class="chart-block"><h2>Categorías POI</h2><div id="poi-categories-bar"></div></div>
+      </div>
+    </section>
+
+    <section id="panel-user" class="panel">
+      <div class="chart-block"><h2>Pings por usuario</h2><div id="user-pings-hist"></div></div>
+      <div class="chart-grid">
+        <div class="chart-block"><h2>Celdas únicas por usuario</h2><div id="user-cells-hist"></div></div>
+        <div class="chart-block"><h2>Proporción en celda dominante</h2><div id="home-ratio-hist"></div></div>
+      </div>
+    </section>
+
+    <section id="panel-emergency" class="panel">
+      <div class="chart-grid">
+        <div class="chart-block"><h2>Radio de giro por periodo</h2><div id="rg-box"></div></div>
+        <div class="chart-block"><h2>Distribución por periodo</h2><div id="rg-violin"></div></div>
+      </div>
+    </section>
+
+    <section id="panel-hypothesis" class="panel">
+      <div id="hypothesis-table"></div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

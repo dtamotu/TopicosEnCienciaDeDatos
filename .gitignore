@@ -1,2 +1,4 @@
 yjmob100k-dataset1.csv
 yjmob100k-dataset2.csv
+__pycache__/
+*.py[cod]
