@@ -2,213 +2,412 @@ from dash import dash_table, dcc, html
 
 
 def create_layout(labels, exclude_day_27_default=False):
+    # CSS Custom Properties are simulated via python style dictionaries.
+    # We will use a premium color palette:
+    # Primary: #4f46e5 (Indigo)
+    # Secondary: #10b981 (Emerald)
+    # Background: #f8fafc (Slate 50)
+    # Card Background: #ffffff (White)
+    # Text: #0f172a (Slate 900)
+    
     return html.Div(
-        style={"fontFamily": "Arial", "padding": "18px"},
+        style={
+            "fontFamily": "'Outfit', 'Inter', system-ui, sans-serif",
+            "backgroundColor": "#f8fafc",
+            "padding": "24px",
+            "minHeight": "100vh",
+            "color": "#0f172a"
+        },
         children=[
             dcc.Store(id="current_filters", data={"day": None, "segment": None, "response_type": None}),
-            html.H1("Dashboard exploratorio YJMob100K"),
-            html.Div([
-                html.Label("Dataset"),
-                dcc.Dropdown(labels, labels[0], id="dataset", clearable=False, style={"width": "420px"}),
-                dcc.Checklist(
-                    options=[{"label": "Excluir día 27 en gráficos temporales", "value": "exclude27"}],
-                    value=["exclude27"] if exclude_day_27_default else [],
-                    id="exclude27",
-                    style={"marginTop": "10px"}
-                )
-            ]),
-            html.Hr(),
-            dcc.Tabs([
-                dcc.Tab(label="🚀 Dashboard Centralizado", children=[
-                    html.Br(),
-                    html.Div([
-                        html.P("Este panel integra todos los análisis y permite interactuar entre ellos (Cross-Filtering). Haz clic en los gráficos para aplicar filtros y observa cómo se actualiza el resto de las visualizaciones.", style={"fontStyle": "italic", "color": "#555"}),
-                        
-                        html.Div([
-                            html.Div(id="active_filters_indicator", style={"display": "inline-block", "fontSize": "16px", "fontWeight": "bold", "color": "#2c3e50"}),
-                            html.Button("Restablecer Filtros", id="reset_filters_btn", n_clicks=0, style={"backgroundColor": "#e74c3c", "color": "white", "border": "none", "padding": "8px 16px", "borderRadius": "4px", "cursor": "pointer", "fontWeight": "bold", "marginLeft": "20px"})
-                        ], style={"display": "flex", "alignItems": "center", "marginBottom": "20px", "backgroundColor": "#ecf0f1", "padding": "15px", "borderRadius": "8px"}),
-                        
-                        html.Div([
-                            html.Div([
-                                html.H5("Registros Totales (Pings)", style={"margin": "0 0 5px 0", "color": "#7f8c8d", "fontSize": "13px"}),
-                                html.Div(id="kpi_pings", style={"fontSize": "22px", "fontWeight": "bold", "color": "#2c3e50"})
-                            ], style={"flex": "1", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.1)", "margin": "0 10px", "textAlign": "center", "borderLeft": "5px solid #3498db"}),
-                            
-                            html.Div([
-                                html.H5("Usuarios Activos", style={"margin": "0 0 5px 0", "color": "#7f8c8d", "fontSize": "13px"}),
-                                html.Div(id="kpi_users", style={"fontSize": "22px", "fontWeight": "bold", "color": "#2c3e50"})
-                            ], style={"flex": "1", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.1)", "margin": "0 10px", "textAlign": "center", "borderLeft": "5px solid #2ecc71"}),
-                            
-                            html.Div([
-                                html.H5("Celdas Únicas Promedio", style={"margin": "0 0 5px 0", "color": "#7f8c8d", "fontSize": "13px"}),
-                                html.Div(id="kpi_cells", style={"fontSize": "22px", "fontWeight": "bold", "color": "#2c3e50"})
-                            ], style={"flex": "1", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.1)", "margin": "0 10px", "textAlign": "center", "borderLeft": "5px solid #f1c40f"}),
-                            
-                            html.Div([
-                                html.H5("Radio de Giro Promedio", style={"margin": "0 0 5px 0", "color": "#7f8c8d", "fontSize": "13px"}),
-                                html.Div(id="kpi_rg", style={"fontSize": "22px", "fontWeight": "bold", "color": "#2c3e50"})
-                            ], style={"flex": "1", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.1)", "margin": "0 10px", "textAlign": "center", "borderLeft": "5px solid #e67e22"})
-                        ], style={"display": "flex", "justifyContent": "space-between", "margin": "0 -10px 25px -10px"}),
-                        
-                        html.Div([
-                            html.Div([
-                                html.H4("Evolución Temporal (Pings y Usuarios por Día)", style={"marginTop": "0"}),
-                                html.P("Haz clic en un punto/día para filtrar por ese día en específico.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_daily_line")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)", "marginRight": "2%"}),
-                            
-                            html.Div([
-                                html.H4("Distribución Espacial (Visitas por Celda)", style={"marginTop": "0"}),
-                                html.P("Mapa de calor log(1+pings). Se actualiza con el día, segmento o tipo de respuesta.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_spatial_heatmap")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)"})
-                        ], style={"marginBottom": "25px", "display": "flex", "justifyContent": "space-between"}),
-                        
-                        html.Div([
-                            html.Div([
-                                html.H4("Arquetipos de Movilidad (Segmentación)", style={"marginTop": "0"}),
-                                html.P("Haz clic en una barra para filtrar los datos por arquetipo.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_segment_bar")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)", "marginRight": "2%"}),
-                            
-                            html.Div([
-                                html.H4("Distribución Temporal por Timeslot (Bloques de 30 mins)", style={"marginTop": "0"}),
-                                html.P("Actividad promedio en el día, filtrada según tu selección.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_timeslot_bar")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)"})
-                        ], style={"marginBottom": "25px", "display": "flex", "justifyContent": "space-between"}),
-                        
-                        html.Div([
-                            html.Div([
-                                html.H4("Respuesta a Emergencias (BAU vs Emergencia)", style={"marginTop": "0"}),
-                                html.P("Haz clic en una barra para filtrar por tipo de respuesta. Solo disponible en Dataset 2.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_response_type_bar")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)", "marginRight": "2%"}),
-                            
-                            html.Div([
-                                html.H4("Afinidad de Actividad por Categorías POI", style={"marginTop": "0"}),
-                                html.P("Afinidad ponderada por pings. Refleja qué tipos de lugares concentran más visitas.", style={"fontSize": "12px", "color": "#7f8c8d", "margin": "-10px 0 10px 0"}),
-                                dcc.Graph(id="cross_poi_categories_bar")
-                            ], style={"width": "49%", "display": "inline-block", "verticalAlign": "top", "backgroundColor": "white", "padding": "15px", "borderRadius": "8px", "boxShadow": "0 2px 4px rgba(0,0,0,0.05)"})
-                        ], style={"display": "flex", "justifyContent": "space-between"})
-                    ], style={"backgroundColor": "#f8f9fa", "padding": "20px", "borderRadius": "12px"})
-                ]),
-                dcc.Tab(label="1. Resumen y calidad", children=[
-                    html.Br(),
-                    html.Div(id="day27_text", style={"fontWeight": "bold", "marginBottom": "10px"}),
-                    dash_table.DataTable(
-                        id="summary_table",
-                        page_size=20,
-                        style_cell={"textAlign": "left", "padding": "6px"},
-                        style_header={"fontWeight": "bold"}
+            
+            # --- HEADER ---
+            html.Div(
+                style={
+                    "background": "linear-gradient(135deg, #1e1b4b 0%, #311042 100%)",
+                    "padding": "32px",
+                    "borderRadius": "16px",
+                    "boxShadow": "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+                    "marginBottom": "24px",
+                    "color": "white"
+                },
+                children=[
+                    html.H1(
+                        "Plataforma Analítica YJMob100K", 
+                        style={"margin": "0 0 8px 0", "fontSize": "32px", "fontWeight": "800", "letterSpacing": "-0.025em"}
+                    ),
+                    html.P(
+                        "Análisis avanzado de movilidad humana y patrones espaciotemporales a gran escala", 
+                        style={"margin": "0", "fontSize": "16px", "color": "#cbd5e1", "fontWeight": "400"}
                     )
-                ]),
-                dcc.Tab(label="2. Temporal", children=[
-                    html.Br(),
-                    dcc.Graph(id="daily_line"),
-                    dcc.Graph(id="timeslot_bar"),
-                    dcc.Graph(id="day_timeslot_heatmap")
-                ]),
-                dcc.Tab(label="3. Espacial", children=[
-                    html.Br(),
-                    dcc.Slider(10, 200, 10, value=50, id="top_cells", tooltip={"placement": "bottom", "always_visible": True}),
-                    dcc.Graph(id="spatial_heatmap"),
-                    dcc.Graph(id="top_cells_bar")
-                ]),
-                dcc.Tab(label="4. POI", children=[
-                    html.Br(),
-                    html.Div("Esta pestaña aparece si cell_POIcat.csv está en la misma carpeta.", style={"marginBottom": "8px"}),
-                    dcc.Graph(id="poi_scatter"),
-                    dcc.Graph(id="poi_categories_bar")
-                ]),
-                dcc.Tab(label="5. Usuario", children=[
-                    html.Br(),
-                    dcc.Graph(id="user_pings_hist"),
-                    dcc.Graph(id="user_cells_hist"),
-                    dcc.Graph(id="home_ratio_hist")
-                ]),
-                dcc.Tab(label="6. Emergencia Dataset 2", children=[
-                    html.Br(),
-                    dcc.Graph(id="rg_box"),
-                    dcc.Graph(id="rg_violin")
-                ]),
-                dcc.Tab(label="7. Preguntas e hipótesis", children=[
-                    html.Br(),
-                    dash_table.DataTable(
-                        id="hypothesis_table",
-                        page_size=10,
-                        style_cell={"textAlign": "left", "whiteSpace": "normal", "height": "auto", "padding": "7px"},
-                        style_header={"fontWeight": "bold"}
-                    )
-                ]),
-                dcc.Tab(label="8. Iteración 1 – Perfiles", children=[
-                    html.Br(),
-                    html.P(
-                        "Algoritmos 1-3: segmentación de arquetipos de movilidad, "
-                        "entropía de ubicación (Shannon) y perfil temporal de actividad.",
-                        style={"fontStyle": "italic"}
-                    ),
-                    html.H4("Segmentación de movilidad (4 arquetipos)"),
-                    dcc.Graph(id="segment_scatter"),
-                    dcc.Graph(id="segment_bar"),
-                    html.H4("Entropía de ubicación por usuario"),
-                    html.Div(
-                        id="entropy_status",
-                        style={"color": "#888", "marginBottom": "6px"}
-                    ),
-                    dcc.Graph(id="entropy_hist"),
-                    html.H4("Perfil temporal de actividad"),
-                    dcc.Graph(id="temporal_type_bar"),
-                    dcc.Graph(id="peak_hour_hist"),
-                ]),
-                dcc.Tab(label="9. Iteración 2 – Emergencia Δ y POI", children=[
-                    html.Br(),
-                    html.P(
-                        "Algoritmos 4-6: delta de radio de giro (BAU vs emergencia), "
-                        "afinidad POI ponderada por pings y concentración espacial (Gini).",
-                        style={"fontStyle": "italic"}
-                    ),
-                    html.H4("Cambio de movilidad durante la emergencia (Dataset 2)"),
-                    dcc.Graph(id="delta_rg_hist"),
-                    dcc.Graph(id="response_type_bar"),
-                    dcc.Graph(id="rg_bau_vs_emg"),
-                    html.H4("Afinidad de actividad por tema POI"),
-                    dcc.Graph(id="poi_affinity_bar"),
-                    html.H4("Concentración espacial — coeficiente de Gini"),
-                    dash_table.DataTable(
-                        id="gini_table",
-                        page_size=10,
-                        style_cell={"textAlign": "left", "padding": "6px"},
-                        style_header={"fontWeight": "bold"}
-                    ),
-                ]),
-                dcc.Tab(label="10. Análisis Semanal", children=[
-                    html.Br(),
-                    html.P(
-                        "Análisis de evolución temporal a nivel de semanas (semana = día // 7 + 1). "
-                        "Permite contrastar los cambios de comportamiento a mediano plazo.",
-                        style={"fontStyle": "italic"}
-                    ),
-                    html.H4("Actividad Semanal: Pings y Usuarios Activos"),
-                    dcc.Graph(id="weekly_activity_line"),
-                    html.H4("Métricas de Movilidad Promedio Semanal"),
-                    dcc.Graph(id="weekly_mobility_line"),
-                    html.H4("Mapa de Calor Espacial Semanal Interactiva"),
+                ]
+            ),
+            
+            # --- CONTROL PANEL ---
+            html.Div(
+                style={
+                    "backgroundColor": "white",
+                    "padding": "20px 24px",
+                    "borderRadius": "12px",
+                    "boxShadow": "0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)",
+                    "marginBottom": "24px",
+                    "display": "flex",
+                    "flexWrap": "wrap",
+                    "alignItems": "center",
+                    "justifyContent": "space-between",
+                    "gap": "16px"
+                },
+                children=[
                     html.Div([
-                        html.Label("Selecciona la semana:"),
+                        html.Label(
+                            "Conjunto de Datos Seleccionado:", 
+                            style={"fontWeight": "600", "fontSize": "14px", "color": "#475569", "marginBottom": "6px", "display": "block"}
+                        ),
                         dcc.Dropdown(
-                            id="weekly_map_selector",
-                            options=[{"label": f"Semana {w}", "value": w} for w in range(1, 12)],
-                            value=1,
+                            options=[{"label": lbl, "value": lbl} for lbl in labels],
+                            value=labels[0],
+                            id="dataset",
                             clearable=False,
-                            style={"width": "200px", "marginBottom": "15px"}
-                        )
+                            style={"width": "380px", "borderRadius": "6px"}
+                        ),
                     ]),
-                    dcc.Graph(id="weekly_spatial_heatmap"),
-                    html.H4("Comparación de Movilidad BAU vs Emergencia (Dataset 2)"),
-                    dcc.Graph(id="weekly_bau_vs_emerg_bar")
-                ]),
-            ])
+                    html.Div([
+                        dcc.Checklist(
+                            options=[{"label": " Excluir anomalías del día 27", "value": "exclude27"}],
+                            value=["exclude27"] if exclude_day_27_default else [],
+                            id="exclude27",
+                            style={"fontWeight": "500", "color": "#475569", "fontSize": "14px"}
+                        )
+                    ], style={"paddingTop": "20px"})
+                ]
+            ),
+            
+            # --- TABS ---
+            dcc.Tabs(
+                id="main-tabs",
+                value="tab-central",
+                style={"height": "44px"},
+                parent_style={"marginBottom": "24px"},
+                children=[
+                    
+                    # TAB 1: DASHBOARD CENTRALIZADO
+                    dcc.Tab(
+                        label="📊 Panel de Control Interactivo",
+                        value="tab-central",
+                        style={
+                            "borderBottom": "2px solid #e2e8f0",
+                            "padding": "12px 24px",
+                            "fontWeight": "600",
+                            "backgroundColor": "transparent",
+                            "fontSize": "15px",
+                            "color": "#64748b"
+                        },
+                        selected_style={
+                            "borderTop": "none",
+                            "borderBottom": "3px solid #4f46e5",
+                            "padding": "12px 24px",
+                            "fontWeight": "700",
+                            "color": "#4f46e5",
+                            "backgroundColor": "white",
+                            "fontSize": "15px",
+                            "borderRadius": "8px 8px 0 0"
+                        },
+                        children=[
+                            html.Br(),
+                            html.Div(
+                                style={"backgroundColor": "#f8fafc", "padding": "0px", "borderRadius": "12px"},
+                                children=[
+                                    html.P(
+                                        "Este panel integra todas las dimensiones analíticas con filtrado cruzado dinámico (Cross-Filtering). Haz clic en los segmentos de barras o en los puntos de la línea de tiempo para propagar filtros al instante.", 
+                                        style={"fontStyle": "normal", "color": "#64748b", "fontSize": "14px", "marginBottom": "20px", "lineHeight": "1.5"}
+                                    ),
+                                    
+                                    # Active filter indicator & reset button
+                                    html.Div(
+                                        style={
+                                            "display": "flex",
+                                            "alignItems": "center",
+                                            "justifyContent": "space-between",
+                                            "marginBottom": "24px",
+                                            "backgroundColor": "#f1f5f9",
+                                            "padding": "16px 24px",
+                                            "borderRadius": "10px",
+                                            "border": "1px solid #e2e8f0"
+                                        },
+                                        children=[
+                                            html.Div(
+                                                id="active_filters_indicator", 
+                                                style={"fontSize": "15px", "fontWeight": "600", "color": "#1e293b"}
+                                            ),
+                                            html.Button(
+                                                "Restablecer Filtros", 
+                                                id="reset_filters_btn", 
+                                                n_clicks=0, 
+                                                style={
+                                                    "backgroundColor": "#ef4444",
+                                                    "color": "white",
+                                                    "border": "none",
+                                                    "padding": "8px 16px",
+                                                    "borderRadius": "6px",
+                                                    "cursor": "pointer",
+                                                    "fontWeight": "600",
+                                                    "fontSize": "13px",
+                                                    "transition": "all 0.2s"
+                                                }
+                                            )
+                                        ]
+                                    ),
+                                    
+                                    # KPI Cards Row
+                                    html.Div(
+                                        style={"display": "flex", "justifyContent": "space-between", "gap": "16px", "marginBottom": "24px"},
+                                        children=[
+                                            html.Div([
+                                                html.H5("Registros de Conexión (Pings)", style={"margin": "0 0 6px 0", "color": "#64748b", "fontSize": "12px", "fontWeight": "600", "textTransform": "uppercase"}),
+                                                html.Div(id="kpi_pings", style={"fontSize": "24px", "fontWeight": "800", "color": "#1e293b"})
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "10px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "borderLeft": "4px solid #3b82f6"}),
+                                            
+                                            html.Div([
+                                                html.H5("Usuarios Únicos Activos", style={"margin": "0 0 6px 0", "color": "#64748b", "fontSize": "12px", "fontWeight": "600", "textTransform": "uppercase"}),
+                                                html.Div(id="kpi_users", style={"fontSize": "24px", "fontWeight": "800", "color": "#1e293b"})
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "10px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "borderLeft": "4px solid #10b981"}),
+                                            
+                                            html.Div([
+                                                html.H5("Celdas Visitadas Promedio", style={"margin": "0 0 6px 0", "color": "#64748b", "fontSize": "12px", "fontWeight": "600", "textTransform": "uppercase"}),
+                                                html.Div(id="kpi_cells", style={"fontSize": "24px", "fontWeight": "800", "color": "#1e293b"})
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "10px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "borderLeft": "4px solid #f59e0b"}),
+                                            
+                                            html.Div([
+                                                html.H5("Radio de Giro Promedio", style={"margin": "0 0 6px 0", "color": "#64748b", "fontSize": "12px", "fontWeight": "600", "textTransform": "uppercase"}),
+                                                html.Div(id="kpi_rg", style={"fontSize": "24px", "fontWeight": "800", "color": "#1e293b"})
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "10px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "borderLeft": "4px solid #f97316"})
+                                        ]
+                                    ),
+                                    
+                                    # Rows of Graphs
+                                    html.Div(
+                                        style={"display": "flex", "flexDirection": "column", "gap": "24px"},
+                                        children=[
+                                            html.Div(
+                                                style={"display": "flex", "gap": "24px"},
+                                                children=[
+                                                    html.Div([
+                                                        html.H4("Tendencia Temporal Diaria (Pings y Usuarios)", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Haz clic en cualquier punto diario para filtrar los datos.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_daily_line")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                                    
+                                                    html.Div([
+                                                        html.H4("Mapa de Calor de Concentración Espacial", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Intensidad de uso del espacio expresada en log(1+pings).", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_spatial_heatmap")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                                ]
+                                            ),
+                                            
+                                            html.Div(
+                                                style={"display": "flex", "gap": "24px"},
+                                                children=[
+                                                    html.Div([
+                                                        html.H4("Composición de Arquetipos de Movilidad", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Haz clic en un arquetipo para filtrar la población completa.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_segment_bar")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                                    
+                                                    html.Div([
+                                                        html.H4("Distribución de Actividad por Horas (Slots de 30m)", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Perfil horario promedio de la población filtrada.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_timeslot_bar")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                                ]
+                                            ),
+                                            
+                                            html.Div(
+                                                style={"display": "flex", "gap": "24px"},
+                                                children=[
+                                                    html.Div([
+                                                        html.H4("Reacción Individual a la Emergencia (Dataset 2)", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Haz clic en una barra para filtrar por tipo de respuesta.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_response_type_bar")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                                    
+                                                    html.Div([
+                                                        html.H4("Afinidad Ponderada de Actividad (Categorías POI)", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Atracción e influencia espacial ponderada por visitas de usuarios.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_poi_categories_bar")
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                                ]
+                                            )
+                                        ]
+                                    )
+                                ]
+                            )
+                        ]
+                    ),
+                    
+                    # TAB 2: EVOLUCION SEMANAL
+                    dcc.Tab(
+                        label="📅 Evolución y Comparativa Semanal",
+                        value="tab-semanal",
+                        style={
+                            "borderBottom": "2px solid #e2e8f0",
+                            "padding": "12px 24px",
+                            "fontWeight": "600",
+                            "backgroundColor": "transparent",
+                            "fontSize": "15px",
+                            "color": "#64748b"
+                        },
+                        selected_style={
+                            "borderTop": "none",
+                            "borderBottom": "3px solid #4f46e5",
+                            "padding": "12px 24px",
+                            "fontWeight": "700",
+                            "color": "#4f46e5",
+                            "backgroundColor": "white",
+                            "fontSize": "15px",
+                            "borderRadius": "8px 8px 0 0"
+                        },
+                        children=[
+                            html.Br(),
+                            html.P(
+                                "Análisis de comportamiento e indicadores de movilidad segmentados por semana natural. Permite seguir tendencias de mediano plazo e identificar rupturas estructurales en la movilidad.",
+                                style={"color": "#64748b", "fontSize": "14px", "marginBottom": "20px"}
+                            ),
+                            html.Div(
+                                style={"display": "flex", "flexDirection": "column", "gap": "24px"},
+                                children=[
+                                    html.Div(
+                                        style={"display": "flex", "gap": "24px"},
+                                        children=[
+                                            html.Div([
+                                                html.H4("Tendencia Semanal de Volumen de Datos y Usuarios", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                dcc.Graph(id="weekly_activity_line")
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                            
+                                            html.Div([
+                                                html.H4("Evolución del Radio de Giro y Celdas Únicas", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                dcc.Graph(id="weekly_mobility_line")
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                        ]
+                                    ),
+                                    
+                                    html.Div(
+                                        style={"display": "flex", "gap": "24px"},
+                                        children=[
+                                            html.Div([
+                                                html.H4("Mapa de Calor de Concentración Espacial por Semana", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                html.Div([
+                                                    html.Label("Seleccionar Semana:", style={"fontWeight": "600", "fontSize": "13px", "color": "#475569", "marginBottom": "6px", "display": "block"}),
+                                                    dcc.Dropdown(
+                                                        id="weekly_map_selector",
+                                                        options=[{"label": f"Semana {w}", "value": w} for w in range(1, 12)],
+                                                        value=1,
+                                                        clearable=False,
+                                                        style={"width": "180px", "borderRadius": "6px", "marginBottom": "12px"}
+                                                    )
+                                                ]),
+                                                dcc.Graph(id="weekly_spatial_heatmap")
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                            
+                                            html.Div([
+                                                html.H4("Comparativa de Periodos: Normal vs Emergencia", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                dcc.Graph(id="weekly_bau_vs_emerg_bar")
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                        ]
+                                    )
+                                ]
+                            )
+                        ]
+                    ),
+                    
+                    # TAB 3: CALIDAD Y DIAGNOSTICOS
+                    dcc.Tab(
+                        label="🔍 Calidad de Datos e Hipótesis",
+                        value="tab-calidad",
+                        style={
+                            "borderBottom": "2px solid #e2e8f0",
+                            "padding": "12px 24px",
+                            "fontWeight": "600",
+                            "backgroundColor": "transparent",
+                            "fontSize": "15px",
+                            "color": "#64748b"
+                        },
+                        selected_style={
+                            "borderTop": "none",
+                            "borderBottom": "3px solid #4f46e5",
+                            "padding": "12px 24px",
+                            "fontWeight": "700",
+                            "color": "#4f46e5",
+                            "backgroundColor": "white",
+                            "fontSize": "15px",
+                            "borderRadius": "8px 8px 0 0"
+                        },
+                        children=[
+                            html.Br(),
+                            html.Div(
+                                style={"display": "flex", "flexDirection": "column", "gap": "24px"},
+                                children=[
+                                    
+                                    # Fila 1: Resumen y Anomalías
+                                    html.Div(
+                                        style={"display": "flex", "gap": "24px"},
+                                        children=[
+                                            html.Div([
+                                                html.H4("Resumen Estadístico y Calidad del Dataset", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                html.P("Resumen general de filas, conteos, valores nulos y control de rangos.", style={"fontSize": "12px", "color": "#64748b", "marginTop": "-8px"}),
+                                                dash_table.DataTable(
+                                                    id="summary_table",
+                                                    page_size=20,
+                                                    style_cell={"textAlign": "left", "padding": "8px", "fontFamily": "inherit", "fontSize": "13px"},
+                                                    style_header={"fontWeight": "bold", "backgroundColor": "#f8fafc", "color": "#1e293b", "borderBottom": "2px solid #cbd5e1"},
+                                                    style_data={"borderBottom": "1px solid #f1f5f9"}
+                                                )
+                                            ], style={"flex": "1.2", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                            
+                                            html.Div([
+                                                html.H4("Diagnóstico del Día 27 y Anomalías", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                                html.Div(
+                                                    id="day27_text", 
+                                                    style={"fontWeight": "600", "fontSize": "14px", "color": "#ef4444", "backgroundColor": "#fef2f2", "padding": "16px", "borderRadius": "8px", "borderLeft": "4px solid #ef4444", "lineHeight": "1.5", "marginBottom": "20px"}
+                                                ),
+                                                
+                                                html.H4("Concentración Territorial (Coeficiente de Gini)", style={"marginTop": "10px", "fontSize": "16px", "fontWeight": "700"}),
+                                                html.P("Gini = 0 indica dispersión espacial homogénea; Gini = 1 indica concentración extrema en pocas celdas.", style={"fontSize": "12px", "color": "#64748b", "marginTop": "-8px"}),
+                                                dash_table.DataTable(
+                                                    id="gini_table",
+                                                    page_size=10,
+                                                    style_cell={"textAlign": "left", "padding": "8px", "fontFamily": "inherit", "fontSize": "13px"},
+                                                    style_header={"fontWeight": "bold", "backgroundColor": "#f8fafc", "color": "#1e293b", "borderBottom": "2px solid #cbd5e1"},
+                                                    style_data={"borderBottom": "1px solid #f1f5f9"}
+                                                )
+                                            ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "display": "flex", "flexDirection": "column"})
+                                        ]
+                                    ),
+                                    
+                                    # Fila 2: Hipótesis Científicas
+                                    html.Div([
+                                        html.H4("Validación de Hipótesis y Comportamientos Clave", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700"}),
+                                        html.P("Descripción científica de las hipótesis formuladas, cómo contrastarlas en la plataforma y el criterio metodológico adoptado.", style={"fontSize": "12px", "color": "#64748b", "marginTop": "-8px"}),
+                                        dash_table.DataTable(
+                                            id="hypothesis_table",
+                                            page_size=10,
+                                            style_cell={
+                                                "textAlign": "left", 
+                                                "whiteSpace": "normal", 
+                                                "height": "auto", 
+                                                "padding": "10px",
+                                                "fontFamily": "inherit",
+                                                "fontSize": "13px"
+                                            },
+                                            style_header={"fontWeight": "bold", "backgroundColor": "#f8fafc", "color": "#1e293b", "borderBottom": "2px solid #cbd5e1"},
+                                            style_data={"borderBottom": "1px solid #f1f5f9"}
+                                        )
+                                    ], style={"backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"})
+                                ]
+                            )
+                        ]
+                    )
+                ]
+            )
         ]
     )
