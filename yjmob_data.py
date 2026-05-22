@@ -351,12 +351,92 @@ def load_poi_categories():
     return pd.read_csv(path)
 
 
+def prepare_weekly_cache(label, path):
+    tag_name = tag(label)
+    summary_path = os.path.join(CACHE_DIR, f"{tag_name}_weekly_summary.csv")
+    spatial_path = os.path.join(CACHE_DIR, f"{tag_name}_weekly_spatial.csv")
+    
+    if os.path.exists(summary_path) and os.path.exists(spatial_path):
+        return
+        
+    print(f"Generando caché semanal para {label}...")
+    stats = defaultdict(lambda: [0, 0.0, 0.0, 0.0, set()])
+    spatial = Counter()
+    
+    for df in chunks(path):
+        valid = df.dropna(subset=["user_id", "day", "timeslot", "x", "y"]).copy()
+        valid = valid[(valid["day"].between(0, 74)) & (valid["timeslot"].between(0, 47)) & (valid["x"].between(1, 200)) & (valid["y"].between(1, 200))]
+        if len(valid) == 0:
+            continue
+            
+        valid["week"] = valid["day"] // 7 + 1
+        valid["cell"] = valid["x"].astype("int32") * 1000 + valid["y"].astype("int32")
+        valid["r2"] = valid["x"].astype(float)**2 + valid["y"].astype(float)**2
+        
+        # Accumulate spatial
+        for k, v in valid.groupby(["week", "x", "y"]).size().items():
+            spatial[k] += int(v)
+            
+        # Group by and aggregate to a temporary df
+        grouped = valid.groupby(["week", "user_id"])
+        agg_chunk = grouped.agg(
+            pings=("cell", "size"),
+            sx=("x", "sum"),
+            sy=("y", "sum"),
+            sr2=("r2", "sum"),
+            cells=("cell", lambda s: set(s))
+        ).reset_index()
+        
+        # Now update our global dictionary
+        for row in agg_chunk.itertuples(index=False):
+            key = (int(row.week), int(row.user_id))
+            curr = stats[key]
+            curr[0] += int(row.pings)
+            curr[1] += float(row.sx)
+            curr[2] += float(row.sy)
+            curr[3] += float(row.sr2)
+            curr[4].update(row.cells)
+            
+    # Now let's build the weekly summary
+    rows = []
+    for (wk, uid), (pings, sx, sy, sr2, cells) in stats.items():
+        mx = sx / pings
+        my = sy / pings
+        rg = np.sqrt(max((sr2 / pings) - (mx * mx + my * my), 0.0)) * CELL_SIZE_KM
+        rows.append({
+            "week": wk,
+            "user_id": uid,
+            "pings": pings,
+            "unique_cells": len(cells),
+            "rg_km": rg
+        })
+        
+    user_week_df = pd.DataFrame(rows)
+    weekly_summary = user_week_df.groupby("week").agg(
+        pings=("pings", "sum"),
+        active_users=("user_id", "nunique"),
+        avg_pings_per_user=("pings", "mean"),
+        avg_cells_per_user=("unique_cells", "mean"),
+        avg_rg_km=("rg_km", "mean")
+    ).reset_index()
+    
+    weekly_summary.to_csv(summary_path, index=False)
+    
+    # Save spatial
+    spatial_rows = []
+    for (wk, x, y), pings in spatial.items():
+        spatial_rows.append({"week": wk, "x": x, "y": y, "pings": pings})
+    pd.DataFrame(spatial_rows).sort_values(["week", "pings"], ascending=[True, False]).to_csv(spatial_path, index=False)
+    print(f"Caché semanal para {label} generado con éxito.")
+
+
 def prepare_all():
     prepare_poi_cache()
     for label, filename in DATASETS.items():
         path = os.path.join(BASE_DIR, filename)
         if os.path.exists(path):
             prepare_dataset(label, path)
+            prepare_weekly_cache(label, path)
 
 
 def tag(label):
