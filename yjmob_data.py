@@ -430,6 +430,143 @@ def prepare_weekly_cache(label, path):
     print(f"Caché semanal para {label} generado con éxito.")
 
 
+def prepare_crossfilter_cache(label, path):
+    tag_name = tag(label)
+    required = [
+        os.path.join(CACHE_DIR, f"{tag_name}_day_cell_counts.csv"),
+        os.path.join(CACHE_DIR, f"{tag_name}_segment_daily.csv"),
+        os.path.join(CACHE_DIR, f"{tag_name}_segment_cell_counts.csv"),
+        os.path.join(CACHE_DIR, f"{tag_name}_segment_timeslot.csv"),
+        os.path.join(CACHE_DIR, f"{tag_name}_response_daily.csv"),
+        os.path.join(CACHE_DIR, f"{tag_name}_response_cell_counts.csv"),
+    ]
+    if all(os.path.exists(p) for p in required):
+        return
+
+    print(f"Generando caché de cross-filtering para {label}...")
+    seg_path = os.path.join(CACHE_DIR, f"{tag_name}_mobility_segments.csv")
+    emg_path = os.path.join(CACHE_DIR, f"{tag_name}_emergency_delta.csv")
+
+    if not os.path.exists(seg_path):
+        print(f"  El archivo de segmentos {seg_path} no existe. Intentando generarlo...")
+        from yjmob_analytics import compute_mobility_segments
+        compute_mobility_segments(label)
+
+    if not os.path.exists(seg_path):
+        print(f"  No se pudo cargar o generar los segmentos para {label}.")
+        return
+
+    segs = pd.read_csv(seg_path)
+    user_to_seg = segs.set_index("user_id")["segment"].to_dict()
+
+    user_to_emg = {}
+    if "Dataset 2" in label:
+        if not os.path.exists(emg_path):
+            from yjmob_analytics import compute_emergency_delta
+            compute_emergency_delta(label)
+        if os.path.exists(emg_path):
+            emg = pd.read_csv(emg_path)
+            user_to_emg = emg.set_index("user_id")["response_type"].to_dict()
+
+    # Lists of dataframes for fast concatenation
+    day_cell_list = []
+    seg_daily_pings_list = []
+    seg_daily_users_list = []
+    seg_cells_list = []
+    seg_ts_list = []
+
+    emg_daily_pings_list = []
+    emg_daily_users_list = []
+    emg_cells_list = []
+
+    chunk_idx = 0
+    for df in chunks(path):
+        chunk_idx += 1
+        print(f"  Procesando chunk {chunk_idx}...")
+        valid = df.dropna(subset=["user_id", "day", "timeslot", "x", "y"]).copy()
+        valid = valid[(valid["day"].between(0, 74)) & (valid["timeslot"].between(0, 47)) & (valid["x"].between(1, 200)) & (valid["y"].between(1, 200))]
+        if len(valid) == 0:
+            continue
+
+        valid["segment"] = valid["user_id"].map(user_to_seg).fillna("Activo")
+        if user_to_emg:
+            valid["response_type"] = valid["user_id"].map(user_to_emg).fillna("Indeterminado")
+        else:
+            valid["response_type"] = "Indeterminado"
+
+        # 1. Day cells
+        day_cell_list.append(valid.groupby(["day", "x", "y"]).size().reset_index(name="pings"))
+
+        # 2. Segment daily pings & users
+        seg_daily_pings_list.append(valid.groupby(["segment", "day"]).size().reset_index(name="pings"))
+        seg_daily_users_list.append(valid[["segment", "day", "user_id"]].drop_duplicates())
+
+        # 3. Segment cell counts
+        seg_cells_list.append(valid.groupby(["segment", "x", "y"]).size().reset_index(name="pings"))
+
+        # 4. Segment timeslots
+        seg_ts_list.append(valid.groupby(["segment", "timeslot"]).size().reset_index(name="pings"))
+
+        # Emergency
+        if user_to_emg:
+            emg_daily_pings_list.append(valid.groupby(["response_type", "day"]).size().reset_index(name="pings"))
+            emg_daily_users_list.append(valid[["response_type", "day", "user_id"]].drop_duplicates())
+            emg_cells_list.append(valid.groupby(["response_type", "x", "y"]).size().reset_index(name="pings"))
+
+    print(f"  Agregando y guardando archivos de caché para {label}...")
+
+    # 1. Day cell counts
+    if day_cell_list:
+        day_cell_df = pd.concat(day_cell_list).groupby(["day", "x", "y"])["pings"].sum().reset_index()
+    else:
+        day_cell_df = pd.DataFrame(columns=["day", "x", "y", "pings"])
+    day_cell_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_day_cell_counts.csv"), index=False)
+
+    # 2. Segment daily
+    if seg_daily_pings_list:
+        seg_daily_pings_df = pd.concat(seg_daily_pings_list).groupby(["segment", "day"])["pings"].sum().reset_index()
+        seg_daily_users_df = pd.concat(seg_daily_users_list).drop_duplicates().groupby(["segment", "day"])["user_id"].size().reset_index(name="active_users")
+        seg_daily_df = pd.merge(seg_daily_pings_df, seg_daily_users_df, on=["segment", "day"], how="outer").fillna(0)
+    else:
+        seg_daily_df = pd.DataFrame(columns=["segment", "day", "pings", "active_users"])
+    seg_daily_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_segment_daily.csv"), index=False)
+
+    # 3. Segment cell counts
+    if seg_cells_list:
+        seg_cell_df = pd.concat(seg_cells_list).groupby(["segment", "x", "y"])["pings"].sum().reset_index()
+    else:
+        seg_cell_df = pd.DataFrame(columns=["segment", "x", "y", "pings"])
+    seg_cell_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_segment_cell_counts.csv"), index=False)
+
+    # 4. Segment timeslot
+    if seg_ts_list:
+        seg_ts_df = pd.concat(seg_ts_list).groupby(["segment", "timeslot"])["pings"].sum().reset_index()
+    else:
+        seg_ts_df = pd.DataFrame(columns=["segment", "timeslot", "pings"])
+    seg_ts_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_segment_timeslot.csv"), index=False)
+
+    # 5 & 6. Emergency files
+    if "Dataset 2" in label:
+        if emg_daily_pings_list:
+            emg_daily_pings_df = pd.concat(emg_daily_pings_list).groupby(["response_type", "day"])["pings"].sum().reset_index()
+            emg_daily_users_df = pd.concat(emg_daily_users_list).drop_duplicates().groupby(["response_type", "day"])["user_id"].size().reset_index(name="active_users")
+            emg_daily_df = pd.merge(emg_daily_pings_df, emg_daily_users_df, on=["response_type", "day"], how="outer").fillna(0)
+        else:
+            emg_daily_df = pd.DataFrame(columns=["response_type", "day", "pings", "active_users"])
+        emg_daily_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_response_daily.csv"), index=False)
+
+        if emg_cells_list:
+            emg_cell_df = pd.concat(emg_cells_list).groupby(["response_type", "x", "y"])["pings"].sum().reset_index()
+        else:
+            emg_cell_df = pd.DataFrame(columns=["response_type", "x", "y", "pings"])
+        emg_cell_df.to_csv(os.path.join(CACHE_DIR, f"{tag_name}_response_cell_counts.csv"), index=False)
+    else:
+        pd.DataFrame(columns=["response_type", "day", "pings", "active_users"]).to_csv(os.path.join(CACHE_DIR, f"{tag_name}_response_daily.csv"), index=False)
+        pd.DataFrame(columns=["response_type", "x", "y", "pings"]).to_csv(os.path.join(CACHE_DIR, f"{tag_name}_response_cell_counts.csv"), index=False)
+
+    print(f"Caché de cross-filtering para {label} generado con éxito.")
+
+
 def prepare_all():
     prepare_poi_cache()
     for label, filename in DATASETS.items():
@@ -437,6 +574,8 @@ def prepare_all():
         if os.path.exists(path):
             prepare_dataset(label, path)
             prepare_weekly_cache(label, path)
+            prepare_crossfilter_cache(label, path)
+
 
 
 def tag(label):

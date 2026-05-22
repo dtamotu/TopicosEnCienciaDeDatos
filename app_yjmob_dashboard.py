@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from dash import Dash, Input, Output
+from dash import Dash, Input, Output, State, callback_context
 
 from yjmob_analytics import (
     prepare_all_analytics,
@@ -489,6 +489,289 @@ def register_callbacks(app):
         fig_map = px.imshow(np.log1p(grid), origin="lower", aspect="equal", title=f"Mapa de calor espacial: Semana {week} log(1+pings)")
         fig_map.update_layout(xaxis_title="x", yaxis_title="y")
         return fig_map
+
+    # ── Dashboard Centralizado e Interactivo (Cross-Filtering) ───────────
+    @app.callback(
+        Output("current_filters", "data"),
+        Input("cross_daily_line", "clickData"),
+        Input("cross_segment_bar", "clickData"),
+        Input("cross_response_type_bar", "clickData"),
+        Input("reset_filters_btn", "n_clicks"),
+        Input("dataset", "value"),
+        State("current_filters", "data")
+    )
+    def update_filter_state(click_day, click_seg, click_emg, n_clicks, label, current_data):
+        if not callback_context.triggered:
+            return {"day": None, "segment": None, "response_type": None}
+            
+        trigger_id = callback_context.triggered[0]["prop_id"].split(".")[0]
+        
+        # Reset if reset button clicked or dataset changed
+        if trigger_id == "reset_filters_btn" or trigger_id == "dataset":
+            return {"day": None, "segment": None, "response_type": None}
+            
+        state = {"day": None, "segment": None, "response_type": None}
+        
+        if trigger_id == "cross_daily_line" and click_day:
+            day_val = click_day["points"][0]["x"]
+            try:
+                state["day"] = int(day_val)
+            except ValueError:
+                pass
+        elif trigger_id == "cross_segment_bar" and click_seg:
+            state["segment"] = str(click_seg["points"][0]["x"])
+        elif trigger_id == "cross_response_type_bar" and click_emg:
+            state["response_type"] = str(click_emg["points"][0]["x"])
+            
+        return state
+
+    @app.callback(
+        Output("active_filters_indicator", "children"),
+        Output("kpi_pings", "children"),
+        Output("kpi_users", "children"),
+        Output("kpi_cells", "children"),
+        Output("kpi_rg", "children"),
+        Output("cross_daily_line", "figure"),
+        Output("cross_spatial_heatmap", "figure"),
+        Output("cross_segment_bar", "figure"),
+        Output("cross_timeslot_bar", "figure"),
+        Output("cross_response_type_bar", "figure"),
+        Output("cross_poi_categories_bar", "figure"),
+        Input("current_filters", "data"),
+        Input("dataset", "value"),
+        Input("exclude27", "value")
+    )
+    def update_centralized_dashboard(filters, label, exclude_values):
+        exclude = "exclude27" in (exclude_values or [])
+        
+        # Load necessary global files
+        daily = apply_day_filter(load_csv(label, "daily"), exclude)
+        timeslot = load_csv(label, "timeslot")
+        cell_counts = load_csv(label, "cell_counts")
+        user_counts = load_csv(label, "user_counts")
+        user_cells = load_csv(label, "user_cells")
+        rg = load_csv(label, "rg")
+        
+        # Extract active filter
+        day_f = filters.get("day")
+        seg_f = filters.get("segment")
+        emg_f = filters.get("response_type")
+        
+        colors = {
+            "pings": "#3498db",
+            "users": "#2ecc71",
+            "cells": "#f1c40f",
+            "rg": "#e67e22"
+        }
+        
+        # Initialize KPI default values
+        kpi_pings_val = daily["pings"].sum() if not daily.empty else 0
+        kpi_users_val = len(user_counts)
+        kpi_cells_val = user_cells["unique_cells"].mean() if not user_cells.empty else 0.0
+        kpi_rg_val = rg[rg["period"].str.contains("BAU", na=False)]["rg_km"].mean() if not rg.empty else 0.0
+        
+        indicator_text = "Filtro activo: Ninguno (Vista Global)"
+        
+        # Determine filtered tables
+        # A. DAILY DATA
+        daily_df = daily.copy()
+        highlight_day = None
+        
+        if day_f is not None:
+            indicator_text = f"Filtro activo: Día {day_f}"
+            highlight_day = day_f
+            day_data = daily[daily["day"] == day_f]
+            if not day_data.empty:
+                kpi_pings_val = day_data["pings"].iloc[0]
+                kpi_users_val = day_data["active_users"].iloc[0]
+            else:
+                kpi_pings_val = 0
+                kpi_users_val = 0
+            kpi_cells_val = "N/D"
+            kpi_rg_val = "N/D"
+            
+        elif seg_f is not None:
+            indicator_text = f"Filtro activo: Arquetipo '{seg_f}'"
+            seg_daily = apply_day_filter(load_csv(label, "segment_daily"), exclude)
+            if not seg_daily.empty:
+                daily_df = seg_daily[seg_daily["segment"] == seg_f].copy()
+                kpi_pings_val = daily_df["pings"].sum()
+                
+                # Fetch users count and metrics for this segment
+                segs = load_csv(label, "mobility_segments")
+                if not segs.empty:
+                    sub_segs = segs[segs["segment"] == seg_f]
+                    kpi_users_val = len(sub_segs)
+                    kpi_cells_val = sub_segs["unique_cells"].mean()
+                    kpi_rg_val = sub_segs["rg_km"].mean()
+                    
+        elif emg_f is not None:
+            indicator_text = f"Filtro activo: Tipo de Respuesta '{emg_f}'"
+            emg_daily = apply_day_filter(load_csv(label, "response_daily"), exclude)
+            if not emg_daily.empty:
+                daily_df = emg_daily[emg_daily["response_type"] == emg_f].copy()
+                kpi_pings_val = daily_df["pings"].sum()
+                
+                # Fetch users count and metrics for this response
+                emg_delta = load_csv(label, "emergency_delta")
+                if not emg_delta.empty:
+                    sub_emg = emg_delta[emg_delta["response_type"] == emg_f]
+                    kpi_users_val = len(sub_emg)
+                    kpi_rg_val = sub_emg["rg_bau"].mean()
+                    sub_cells = user_cells.merge(sub_emg[["user_id"]], on="user_id")
+                    kpi_cells_val = sub_cells["unique_cells"].mean() if not sub_cells.empty else 0.0
+                    
+        # Format KPI outputs
+        kpi_pings_out = f"{kpi_pings_val:,}" if isinstance(kpi_pings_val, (int, float, np.integer)) else kpi_pings_val
+        kpi_users_out = f"{kpi_users_val:,}" if isinstance(kpi_users_val, (int, float, np.integer)) else kpi_users_val
+        kpi_cells_out = f"{kpi_cells_val:.2f}" if isinstance(kpi_cells_val, (int, float, np.floating)) else kpi_cells_val
+        kpi_rg_out = f"{kpi_rg_val:.2f} km" if isinstance(kpi_rg_val, (int, float, np.floating)) else kpi_rg_val
+        
+        # B. SPATIAL HEATMAP
+        spatial_df = cell_counts.copy()
+        if day_f is not None:
+            day_cells = load_csv(label, "day_cell_counts")
+            if not day_cells.empty:
+                spatial_df = day_cells[day_cells["day"] == day_f].copy()
+        elif seg_f is not None:
+            seg_cells = load_csv(label, "segment_cell_counts")
+            if not seg_cells.empty:
+                spatial_df = seg_cells[seg_cells["segment"] == seg_f].copy()
+        elif emg_f is not None:
+            emg_cells = load_csv(label, "response_cell_counts")
+            if not emg_cells.empty:
+                spatial_df = emg_cells[emg_cells["response_type"] == emg_f].copy()
+                
+        if not spatial_df.empty:
+            grid = spatial_df.pivot_table(index="y", columns="x", values="pings", aggfunc="sum", fill_value=0)
+            fig_map = px.imshow(np.log1p(grid), origin="lower", aspect="equal", title="Mapa de calor: Pings por celda")
+            fig_map.update_layout(xaxis_title="x", yaxis_title="y", margin={"t": 35, "b": 10, "l": 10, "r": 10})
+        else:
+            fig_map = go.Figure().update_layout(title="Sin datos espaciales")
+            
+        # C. TEMPORAL DAILY LINE CHART
+        fig_daily = go.Figure()
+        if not daily_df.empty:
+            fig_daily.add_trace(go.Scatter(x=daily_df["day"], y=daily_df["pings"], mode="markers+lines", name="Pings", line={"color": colors["pings"]}))
+            if "active_users" in daily_df.columns:
+                fig_daily.add_trace(go.Scatter(x=daily_df["day"], y=daily_df["active_users"], mode="markers+lines", name="Usuarios activos", yaxis="y2", line={"color": colors["users"]}))
+            
+            if highlight_day is not None and highlight_day in set(daily_df["day"]):
+                y_val = daily_df.loc[daily_df["day"] == highlight_day, "pings"].iloc[0]
+                fig_daily.add_trace(go.Scatter(x=[highlight_day], y=[y_val], mode="markers", marker={"size": 14, "symbol": "diamond", "color": "#e74c3c"}, name="Día seleccionado"))
+                
+        fig_daily.update_layout(
+            title="Evolución diaria de registros y usuarios",
+            xaxis_title="Día",
+            yaxis_title="Pings",
+            yaxis2={"title": "Usuarios activos", "overlaying": "y", "side": "right"},
+            hovermode="x unified",
+            margin={"t": 35, "b": 35, "l": 40, "r": 40},
+            legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
+        )
+        
+        # D. MOBILITY SEGMENTS BAR CHART
+        segs_global = load_csv(label, "mobility_segments")
+        fig_seg = go.Figure()
+        if not segs_global.empty:
+            counts = segs_global["segment"].value_counts().reset_index()
+            counts.columns = ["segment", "usuarios"]
+            order = ["Anclado", "Rutinario", "Activo", "Nomade"]
+            counts["segment"] = pd.Categorical(counts["segment"], categories=order, ordered=True)
+            counts = counts.sort_values("segment")
+            
+            fig_seg = px.bar(
+                counts, x="segment", y="usuarios",
+                title="Usuarios por Arquetipo de Movilidad",
+                color="segment",
+                category_orders={"segment": order},
+                color_discrete_sequence=["#e74c3c" if s == seg_f else "#3498db" for s in order]
+            )
+            fig_seg.update_layout(xaxis_title="Arquetipo", yaxis_title="Usuarios", showlegend=False, margin={"t": 35, "b": 35, "l": 40, "r": 20})
+            
+        # E. TIMESLOT BAR CHART
+        timeslot_df = timeslot.copy()
+        if seg_f is not None:
+            seg_ts = load_csv(label, "segment_timeslot")
+            if not seg_ts.empty:
+                timeslot_df = seg_ts[seg_ts["segment"] == seg_f].copy()
+                timeslot_df["hora"] = timeslot_df["timeslot"].apply(lambda t: f"{int(t)//2:02d}:{'30' if int(t)%2 else '00'}")
+                
+        fig_ts = px.bar(timeslot_df, x="hora", y="pings", title="Pings por timeslot de 30 minutos") if not timeslot_df.empty else go.Figure()
+        fig_ts.update_layout(xaxis_title="Hora", yaxis_title="Pings", margin={"t": 35, "b": 35, "l": 40, "r": 20})
+        
+        # F. EMERGENCY RESPONSE TYPE BAR CHART
+        fig_emg = go.Figure()
+        if "Dataset 2" in label:
+            emg_global = load_csv(label, "emergency_delta")
+            if not emg_global.empty:
+                r_counts = emg_global["response_type"].value_counts().reset_index()
+                r_counts.columns = ["tipo", "usuarios"]
+                order_r = ["Contractor", "Estable", "Expander", "Indeterminado"]
+                r_counts["tipo"] = pd.Categorical(r_counts["tipo"], categories=order_r, ordered=True)
+                r_counts = r_counts.sort_values("tipo")
+                
+                fig_emg = px.bar(
+                    r_counts, x="tipo", y="usuarios",
+                    title="Respuesta a Emergencias (Días 60-74)",
+                    color="tipo",
+                    category_orders={"tipo": order_r},
+                    color_discrete_sequence=["#e74c3c" if t == emg_f else "#e67e22" for t in order_r]
+                )
+                fig_emg.update_layout(xaxis_title="Tipo de Respuesta", yaxis_title="Usuarios", showlegend=False, margin={"t": 35, "b": 35, "l": 40, "r": 20})
+        else:
+            fig_emg.update_layout(
+                title="Respuesta a Emergencia (Requiere Dataset 2)",
+                annotations=[{
+                    "text": "Esta dimensión solo está disponible en el Dataset 2.",
+                    "xref": "paper", "yref": "paper", "x": 0.5, "y": 0.5,
+                    "showarrow": False, "font": {"size": 13, "color": "#7f8c8d"}
+                }],
+                margin={"t": 35, "b": 35, "l": 20, "r": 20}
+            )
+            
+        # G. POI CATEGORIES BAR CHART
+        poi = load_poi_cells()
+        cats = load_poi_categories()
+        fig_poi = go.Figure()
+        if not cell_counts.empty and not poi.empty and not cats.empty:
+            merged = spatial_df.merge(poi, on=["x", "y"], how="inner")
+            if not merged.empty:
+                poi_cols = [c for c in poi.columns if c not in ["x", "y", "total_poi"]]
+                weighted_poi = {}
+                total_pings_sub = merged["pings"].sum()
+                if total_pings_sub > 0:
+                    for col in poi_cols:
+                        weighted_poi[col] = (merged[col] * merged["pings"]).sum() / total_pings_sub
+                
+                from yjmob_data import load_poi_categories_map
+                cat_map = load_poi_categories_map()
+                weighted_df = pd.DataFrame([
+                    {"category": cat_map.get(str(col), col), "total_poi": val} 
+                    for col, val in weighted_poi.items()
+                ])
+                top_cats = weighted_df.sort_values("total_poi", ascending=False).head(15).sort_values("total_poi")
+                fig_poi = px.bar(top_cats, x="total_poi", y="category", orientation="h", title="Categorías POI frecuentadas (Ponderado)")
+                fig_poi.update_layout(xaxis_title="Afinidad ponderada por pings", yaxis_title="Categoría", margin={"t": 35, "b": 35, "l": 120, "r": 20})
+        else:
+            fig_poi.update_layout(
+                title="Categorías POI no disponibles",
+                margin={"t": 35, "b": 35, "l": 20, "r": 20}
+            )
+            
+        return (
+            indicator_text,
+            kpi_pings_out,
+            kpi_users_out,
+            kpi_cells_out,
+            kpi_rg_out,
+            fig_daily,
+            fig_map,
+            fig_seg,
+            fig_ts,
+            fig_emg,
+            fig_poi
+        )
 
 
 app = create_app()
