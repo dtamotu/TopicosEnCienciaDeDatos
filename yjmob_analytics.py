@@ -331,7 +331,7 @@ def compute_spatial_concentration(label):
 
     # Gini via the sorted-cumsum formula
     cumsum = np.cumsum(arr)
-    gini = float((2 * cumsum.sum()) / (n * total) - (n + 1) / n)
+    gini = float((n + 1) / n - (2 * cumsum.sum()) / (n * total))
 
     # Lorenz: share of pings in top k% of cells
     def top_share(pct):
