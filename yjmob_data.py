@@ -275,19 +275,9 @@ def load_poi_categories_map():
     if not os.path.exists(path):
         return {}
     try:
-        df = pd.read_csv(path)
-        if df.shape[1] < 2:
-            return {}
-        key_col = df.columns[0]
-        val_col = df.columns[1]
-        out = {}
-        for _, row in df.iterrows():
-            out[str(row[key_col])] = str(row[val_col])
-            try:
-                out[str(int(row[key_col]))] = str(row[val_col])
-            except Exception:
-                pass
-        return out
+        df = pd.read_csv(path, header=None)
+        # map 1-based index (row index + 1) to the category name in first column
+        return {str(i + 1): str(row[0]) for i, row in df.iterrows()}
     except Exception:
         return {}
 
@@ -296,45 +286,50 @@ def prepare_poi_cache():
     poi_path = os.path.join(BASE_DIR, "cell_POIcat.csv")
     out_cells = os.path.join(CACHE_DIR, "poi_cells.csv")
     out_cats = os.path.join(CACHE_DIR, "poi_categories.csv")
-    if not os.path.exists(poi_path) or (os.path.exists(out_cells) and os.path.exists(out_cats)):
+    if not os.path.exists(poi_path):
         return
+    
+    # Force recalculation if they exist but were generated in incorrect format
     df = pd.read_csv(poi_path)
     cols_norm = {norm_col(c): c for c in df.columns}
-    x_col = None
-    y_col = None
-    for cand in ["x", "cell_x", "grid_x"]:
-        if cand in cols_norm:
-            x_col = cols_norm[cand]
-            break
-    for cand in ["y", "cell_y", "grid_y"]:
-        if cand in cols_norm:
-            y_col = cols_norm[cand]
-            break
-    if x_col is None or y_col is None:
-        x_col = df.columns[0]
-        y_col = df.columns[1]
-    df = df.rename(columns={x_col: "x", y_col: "y"})
-    cat_cols = [c for c in df.columns if c not in ["x", "y"]]
-    for c in cat_cols:
-        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0)
+    
+    x_col = next((cols_norm[c] for c in ["x", "cell_x", "grid_x"] if c in cols_norm), df.columns[0])
+    y_col = next((cols_norm[c] for c in ["y", "cell_y", "grid_y"] if c in cols_norm), df.columns[1])
+    cat_col = next((cols_norm[c] for c in ["poi_category", "poicategory", "category"] if c in cols_norm), None)
+    count_col = next((cols_norm[c] for c in ["poi_count", "poicount", "count"] if c in cols_norm), None)
+    
+    if not cat_col:
+        cat_col = df.columns[2]
+    if not count_col:
+        count_col = df.columns[3]
+        
+    df = df.rename(columns={x_col: "x", y_col: "y", cat_col: "POIcategory", count_col: "POI_count"})
     df["x"] = pd.to_numeric(df["x"], errors="coerce")
     df["y"] = pd.to_numeric(df["y"], errors="coerce")
-    df = df.dropna(subset=["x", "y"])
+    df["POIcategory"] = pd.to_numeric(df["POIcategory"], errors="coerce")
+    df["POI_count"] = pd.to_numeric(df["POI_count"], errors="coerce")
+    df = df.dropna(subset=["x", "y", "POIcategory", "POI_count"])
     df["x"] = df["x"].astype(int)
     df["y"] = df["y"].astype(int)
-    df["total_poi"] = df[cat_cols].sum(axis=1) if cat_cols else 0
-    df[["x", "y", "total_poi"]].to_csv(out_cells, index=False)
+    df["POIcategory"] = df["POIcategory"].astype(int)
+    df["POI_count"] = df["POI_count"].astype(int)
+    
+    # Save cell total POI
+    cells_df = df.groupby(["x", "y"])["POI_count"].sum().reset_index(name="total_poi")
+    cells_df.to_csv(out_cells, index=False)
+    
+    # Save category counts
+    cats_grouped = df.groupby("POIcategory")["POI_count"].sum().reset_index(name="total_poi")
     cat_map = load_poi_categories_map()
     cat_rows = []
-    for c in cat_cols:
-        total = float(df[c].sum())
-        label = cat_map.get(str(c), c)
-        raw = str(c)
-        digits = "".join([ch for ch in raw if ch.isdigit()])
-        if digits:
-            label = cat_map.get(digits, label)
-        cat_rows.append({"category": label, "raw_category": c, "total_poi": total})
+    for row in cats_grouped.itertuples(index=False):
+        cat_id = row.POIcategory
+        total = float(row.total_poi)
+        label = cat_map.get(str(cat_id), f"Categoría {cat_id}")
+        cat_rows.append({"category": label, "raw_category": str(cat_id), "total_poi": total})
+        
     pd.DataFrame(cat_rows).sort_values("total_poi", ascending=False).to_csv(out_cats, index=False)
+
 
 
 def load_poi_cells():

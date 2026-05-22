@@ -542,6 +542,8 @@ def register_callbacks(app):
         Input("exclude27", "value")
     )
     def update_centralized_dashboard(filters, label, exclude_values):
+        if not filters:
+            filters = {}
         exclude = "exclude27" in (exclude_values or [])
         
         # Load necessary global files
@@ -731,28 +733,53 @@ def register_callbacks(app):
             )
             
         # G. POI CATEGORIES BAR CHART
-        poi = load_poi_cells()
-        cats = load_poi_categories()
         fig_poi = go.Figure()
-        if not cell_counts.empty and not poi.empty and not cats.empty:
-            merged = spatial_df.merge(poi, on=["x", "y"], how="inner")
-            if not merged.empty:
-                poi_cols = [c for c in poi.columns if c not in ["x", "y", "total_poi"]]
-                weighted_poi = {}
-                total_pings_sub = merged["pings"].sum()
-                if total_pings_sub > 0:
-                    for col in poi_cols:
-                        weighted_poi[col] = (merged[col] * merged["pings"]).sum() / total_pings_sub
+        poi_detail_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cell_POIcat.csv")
+        if os.path.exists(poi_detail_path) and not spatial_df.empty:
+            try:
+                poi_df = pd.read_csv(poi_detail_path)
+                # Ensure correct column names
+                from yjmob_data import norm_col
+                cols_norm = {norm_col(c): c for c in poi_df.columns}
+                x_col = next((cols_norm[c] for c in ["x", "cell_x", "grid_x"] if c in cols_norm), poi_df.columns[0])
+                y_col = next((cols_norm[c] for c in ["y", "cell_y", "grid_y"] if c in cols_norm), poi_df.columns[1])
+                cat_col = next((cols_norm[c] for c in ["poi_category", "poicategory", "category"] if c in cols_norm), None)
+                count_col = next((cols_norm[c] for c in ["poi_count", "poicount", "count"] if c in cols_norm), None)
+                if not cat_col:
+                    cat_col = poi_df.columns[2]
+                if not count_col:
+                    count_col = poi_df.columns[3]
                 
-                from yjmob_data import load_poi_categories_map
-                cat_map = load_poi_categories_map()
-                weighted_df = pd.DataFrame([
-                    {"category": cat_map.get(str(col), col), "total_poi": val} 
-                    for col, val in weighted_poi.items()
-                ])
-                top_cats = weighted_df.sort_values("total_poi", ascending=False).head(15).sort_values("total_poi")
-                fig_poi = px.bar(top_cats, x="total_poi", y="category", orientation="h", title="Categorías POI frecuentadas (Ponderado)")
-                fig_poi.update_layout(xaxis_title="Afinidad ponderada por pings", yaxis_title="Categoría", margin={"t": 35, "b": 35, "l": 120, "r": 20})
+                poi_df = poi_df.rename(columns={x_col: "x", y_col: "y", cat_col: "POIcategory", count_col: "POI_count"})
+                poi_df["x"] = pd.to_numeric(poi_df["x"], errors="coerce")
+                poi_df["y"] = pd.to_numeric(poi_df["y"], errors="coerce")
+                poi_df["POIcategory"] = pd.to_numeric(poi_df["POIcategory"], errors="coerce")
+                poi_df["POI_count"] = pd.to_numeric(poi_df["POI_count"], errors="coerce")
+                poi_df = poi_df.dropna(subset=["x", "y", "POIcategory", "POI_count"])
+                
+                merged = spatial_df.merge(poi_df, on=["x", "y"], how="inner")
+                if not merged.empty:
+                    total_pings = merged["pings"].sum()
+                    if total_pings > 0:
+                        merged["weighted_val"] = merged["POI_count"] * merged["pings"]
+                        grouped = merged.groupby("POIcategory")["weighted_val"].sum() / total_pings
+                        
+                        from yjmob_data import load_poi_categories_map
+                        cat_map = load_poi_categories_map()
+                        
+                        weighted_df = pd.DataFrame([
+                            {"category": cat_map.get(str(cat_id), f"Categoría {cat_id}"), "total_poi": val}
+                            for cat_id, val in grouped.items()
+                        ])
+                        
+                        top_cats = weighted_df.sort_values("total_poi", ascending=False).head(15).sort_values("total_poi")
+                        fig_poi = px.bar(top_cats, x="total_poi", y="category", orientation="h", title="Categorías POI frecuentadas (Ponderado)")
+                        fig_poi.update_layout(xaxis_title="Afinidad ponderada por pings", yaxis_title="Categoría", margin={"t": 35, "b": 35, "l": 120, "r": 20})
+            except Exception as e:
+                fig_poi.update_layout(
+                    title=f"Error cargando categorías POI: {str(e)}",
+                    margin={"t": 35, "b": 35, "l": 20, "r": 20}
+                )
         else:
             fig_poi.update_layout(
                 title="Categorías POI no disponibles",

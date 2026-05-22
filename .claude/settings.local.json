@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(python -c ' *)",
-      "Bash(python -c \"import ast, sys; ast.parse\\(open\\('app_yjmob_dashboard.py'\\).read\\(\\)\\); print\\('OK — sin errores de sintaxis'\\)\")",
-      "Bash(python -c \"import ast; ast.parse\\(open\\('yjmob_analytics.py'\\).read\\(\\)\\); print\\('OK'\\)\")"
-    ]
-  }
-}

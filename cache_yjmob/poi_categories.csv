@@ -1,3 +1,86 @@
 category,raw_category,total_poi
-POIcategory,POIcategory,12012253.0
-POI_count,POI_count,495171.0
+Real Estate,59,42806.0
+Heavy Industry,81,39226.0
+Transit Station,48,25758.0
+Hair Salon,69,25716.0
+Building Material,79,20547.0
+Home Appliances,60,18528.0
+Accountant Office,76,16783.0
+Church,74,16199.0
+Laundry ,62,16023.0
+Japanese restaurant,4,13853.0
+Driving School,63,13436.0
+Bank,66,12939.0
+Hospital,51,12503.0
+Park,47,11421.0
+Retail Store,75,10385.0
+Fishing,55,10309.0
+Café,18,10234.0
+Elderly Care Home,54,9877.0
+Clothes Store,40,9337.0
+Port,84,8374.0
+Community Center,73,7713.0
+Cram School,57,7620.0
+Chiropractic,53,7562.0
+Interior Shop,38,7505.0
+Post Office,61,7184.0
+Bar,13,7019.0
+Grocery Store,41,6882.0
+NPO,82,6175.0
+Sweets ,21,5698.0
+Lawyer Office,70,5587.0
+Convenience Store,36,5145.0
+Drug Store,33,4776.0
+Kindergarten,58,4775.0
+Western restaurant,5,4377.0
+Electronics Store,34,4252.0
+Wine Bar,22,3073.0
+Sports Store,39,2962.0
+School,56,2961.0
+Ramen restaurant,9,2961.0
+Pharmacy,52,2837.0
+Vet,67,2742.0
+Chinese restaurant,7,2444.0
+DIY Store,35,2438.0
+Publisher Office,78,2319.0
+Pizza,17,2162.0
+BBQ restaurant,11,2151.0
+Cemetary,65,2066.0
+Gardening,80,1906.0
+Swimming Pool,45,1874.0
+Sports Recreation,43,1824.0
+Bakery,20,1714.0
+Hotel,46,1702.0
+Recruitment Office,71,1386.0
+Diner,14,1367.0
+Other Restaurants,31,1333.0
+Fast Food,26,1266.0
+Utility Copany,83,1261.0
+IT Office,77,1069.0
+Indian restaurant,8,1015.0
+Glasses,32,992.0
+Food,1,923.0
+Recycle Shop,37,897.0
+Pub,23,823.0
+Parking Area,49,822.0
+Tea Salon,19,817.0
+Curry restaurant,10,621.0
+Casino,50,583.0
+Wedding Ceremony,64,501.0
+Research Facility,85,484.0
+Karaoke,27,347.0
+City Hall,72,336.0
+Entertainment,3,322.0
+Hot Spring,68,271.0
+Game Arcade,44,253.0
+Creative cuisine,15,181.0
+Hot pot restaurant,12,179.0
+Online Grocery Store,42,149.0
+Eat all you can restaurant,6,143.0
+Organic cuisine,16,100.0
+Shopping,2,37.0
+Beer Garden,25,24.0
+Amusement Restaurant,30,4.0
+Disco,24,2.0
+Cruising,28,2.0
+Theme Park Restaurant,29,1.0
