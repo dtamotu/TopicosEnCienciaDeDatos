@@ -187,12 +187,39 @@ def create_layout(labels, exclude_day_27_default=False):
                                     html.Div(
                                         style={"display": "flex", "flexDirection": "column", "gap": "24px"},
                                         children=[
-                                            # Row 1: Full-Width Map
-                                            html.Div([
-                                                html.H4("🗺️ Densidad y Concentración Espacial de la Movilidad", style={"marginTop": "0", "fontSize": "18px", "fontWeight": "700", "color": "#1e293b"}),
-                                                html.P("Intensidad de uso del espacio expresada en log(1+pings). Haz clic en una celda para ver sus Puntos de Interés (POI).", style={"fontSize": "12px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
-                                                dcc.Graph(id="cross_spatial_heatmap", style={"height": "550px"})
-                                            ], style={"width": "100%", "backgroundColor": "white", "padding": "24px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                            # Row 1: Map and Clicked Cell POIs side-by-side
+                                            html.Div(
+                                                style={"display": "flex", "gap": "24px"},
+                                                children=[
+                                                    # Map Column
+                                                    html.Div([
+                                                        html.H4("🗺️ Densidad y Concentración Espacial de la Movilidad", style={"marginTop": "0", "fontSize": "18px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Intensidad de uso del espacio expresada en log(1+pings). Haz clic en una celda para ver sus Puntos de Interés (POI).", style={"fontSize": "12px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        dcc.Graph(id="cross_spatial_heatmap", style={"height": "550px"})
+                                                    ], style={"flex": "2.2", "backgroundColor": "white", "padding": "24px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
+                                                    
+                                                    # Selected Cell POIs Column
+                                                    html.Div([
+                                                        html.H4("📍 Puntos de Interés (POI) de la Celda Seleccionada", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                        html.P("Categorías y cantidades de POIs en la celda cliqueada en el mapa.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                        html.Div(id="clicked_cell_poi_info", style={"marginBottom": "15px"}),
+                                                        dash_table.DataTable(
+                                                            id="clicked_cell_poi_table",
+                                                            columns=[
+                                                                {"name": "Categoría de POI", "id": "category"},
+                                                                {"name": "Cantidad", "id": "count"},
+                                                                {"name": "Porcentaje", "id": "percentage"}
+                                                            ],
+                                                            data=[],
+                                                            page_size=7,
+                                                            style_cell={"textAlign": "left", "padding": "8px", "fontFamily": "inherit", "fontSize": "13px"},
+                                                            style_header={"fontWeight": "bold", "backgroundColor": "#f8fafc", "color": "#1e293b", "borderBottom": "2px solid #cbd5e1"},
+                                                            style_data={"borderBottom": "1px solid #f1f5f9"},
+                                                            sort_action="native"
+                                                        )
+                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "24px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "display": "flex", "flexDirection": "column"})
+                                                ]
+                                            ),
                                             
                                             # Row 2: Temporal Evolution Charts
                                             html.Div(
@@ -230,37 +257,12 @@ def create_layout(labels, exclude_day_27_default=False):
                                                 ]
                                             ),
                                             
-                                            # Row 4: POI and Clicked Cell POIs Charts
-                                            html.Div(
-                                                style={"display": "flex", "gap": "24px"},
-                                                children=[
-                                                    html.Div([
-                                                        html.H4("🏢 Afinidades y Preferencias por Categorías de Puntos de Interés (POI) - Global", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
-                                                        html.P("Atracción e influencia espacial ponderada por visitas de usuarios.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
-                                                        dcc.Graph(id="cross_poi_categories_bar")
-                                                    ], style={"flex": "1.2", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
-                                                    
-                                                    html.Div([
-                                                        html.H4("📍 Puntos de Interés (POI) de la Celda Seleccionada", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
-                                                        html.P("Categorías y cantidades de POIs en la celda cliqueada en el mapa.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
-                                                        html.Div(id="clicked_cell_poi_info", style={"marginBottom": "15px"}),
-                                                        dash_table.DataTable(
-                                                            id="clicked_cell_poi_table",
-                                                            columns=[
-                                                                {"name": "Categoría de POI", "id": "category"},
-                                                                {"name": "Cantidad", "id": "count"},
-                                                                {"name": "Porcentaje", "id": "percentage"}
-                                                            ],
-                                                            data=[],
-                                                            page_size=7,
-                                                            style_cell={"textAlign": "left", "padding": "8px", "fontFamily": "inherit", "fontSize": "13px"},
-                                                            style_header={"fontWeight": "bold", "backgroundColor": "#f8fafc", "color": "#1e293b", "borderBottom": "2px solid #cbd5e1"},
-                                                            style_data={"borderBottom": "1px solid #f1f5f9"},
-                                                            sort_action="native"
-                                                        )
-                                                    ], style={"flex": "1", "backgroundColor": "white", "padding": "20px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)", "display": "flex", "flexDirection": "column"})
-                                                ]
-                                            ),
+                                            # Row 4: POI Global Affinities Chart
+                                            html.Div([
+                                                html.H4("🏢 Afinidades y Preferencias por Categorías de Puntos de Interés (POI) - Global", style={"marginTop": "0", "fontSize": "16px", "fontWeight": "700", "color": "#1e293b"}),
+                                                html.P("Atracción e influencia espacial ponderada por visitas de usuarios.", style={"fontSize": "11px", "color": "#94a3b8", "marginTop": "-8px", "marginBottom": "12px"}),
+                                                dcc.Graph(id="cross_poi_categories_bar")
+                                            ], style={"width": "100%", "backgroundColor": "white", "padding": "24px", "borderRadius": "12px", "boxShadow": "0 1px 3px 0 rgba(0,0,0,0.05)"}),
                                             
                                             html.Br(),
                                             # Collapsible Data Quality and Hypothesis section
