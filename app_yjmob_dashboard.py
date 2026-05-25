@@ -50,6 +50,36 @@ def create_app():
 
 
 def register_callbacks(app):
+    def apply_premium_layout(fig, title=None):
+        if not fig:
+            return fig
+        fig.update_layout(
+            template="plotly_white",
+            font={"family": "'Outfit', 'Inter', 'Segoe UI', sans-serif", "color": "#0f172a"},
+            plot_bgcolor="rgba(0,0,0,0)",
+            paper_bgcolor="rgba(0,0,0,0)",
+            margin={"t": 55, "b": 40, "l": 55, "r": 40},
+        )
+        if title:
+            fig.update_layout(
+                title={
+                    "text": title,
+                    "font": {"size": 15, "color": "#1e293b", "family": "'Outfit', 'Inter', sans-serif"},
+                    "pad": {"t": 10}
+                }
+            )
+        else:
+            # Update existing title font
+            if fig.layout.title and fig.layout.title.text:
+                fig.update_layout(
+                    title={
+                        "font": {"size": 15, "color": "#1e293b", "family": "'Outfit', 'Inter', sans-serif"}
+                    }
+                )
+        fig.update_xaxes(gridcolor="#f1f5f9", zerolinecolor="#e2e8f0")
+        fig.update_yaxes(gridcolor="#f1f5f9", zerolinecolor="#e2e8f0")
+        return fig
+
     @app.callback(
         Output("summary_table", "data"),
         Output("summary_table", "columns"),
@@ -94,29 +124,53 @@ def register_callbacks(app):
             
         # 1. Actividad Semanal
         fig_act = go.Figure()
-        fig_act.add_trace(go.Scatter(x=summary["week"], y=summary["pings"], mode="lines+markers", name="Pings total"))
-        fig_act.add_trace(go.Scatter(x=summary["week"], y=summary["active_users"], mode="lines+markers", name="Usuarios activos", yaxis="y2"))
+        fig_act.add_trace(go.Scatter(
+            x=summary["week"], y=summary["pings"], 
+            mode="lines+markers", name="Pings total",
+            line=dict(color="#4f46e5", width=3),
+            marker=dict(size=8)
+        ))
+        fig_act.add_trace(go.Scatter(
+            x=summary["week"], y=summary["active_users"], 
+            mode="lines+markers", name="Usuarios activos", 
+            yaxis="y2",
+            line=dict(color="#10b981", width=3),
+            marker=dict(size=8)
+        ))
         fig_act.update_layout(
-            title="Evolución semanal: Pings y Usuarios Activos",
+            title="Evolución Semanal de Conexiones y Participación de Usuarios",
             xaxis={"title": "Semana", "tickmode": "linear", "tick0": 1, "dtick": 1},
             yaxis={"title": "Pings totales"},
             yaxis2={"title": "Usuarios activos", "overlaying": "y", "side": "right"},
             hovermode="x unified",
             legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
         )
+        apply_premium_layout(fig_act)
         
         # 2. Métricas de Movilidad
         fig_mob = go.Figure()
-        fig_mob.add_trace(go.Scatter(x=summary["week"], y=summary["avg_cells_per_user"], mode="lines+markers", name="Celdas únicas promedio", line={"color": "#2ecc71"}))
-        fig_mob.add_trace(go.Scatter(x=summary["week"], y=summary["avg_rg_km"], mode="lines+markers", name="Radio de giro promedio (km)", yaxis="y2", line={"color": "#e67e22"}))
+        fig_mob.add_trace(go.Scatter(
+            x=summary["week"], y=summary["avg_cells_per_user"], 
+            mode="lines+markers", name="Celdas únicas promedio", 
+            line=dict(color="#f59e0b", width=3),
+            marker=dict(size=8)
+        ))
+        fig_mob.add_trace(go.Scatter(
+            x=summary["week"], y=summary["avg_rg_km"], 
+            mode="lines+markers", name="Radio de giro promedio (km)", 
+            yaxis="y2", 
+            line=dict(color="#ef4444", width=3),
+            marker=dict(size=8)
+        ))
         fig_mob.update_layout(
-            title="Evolución semanal: Métricas de Movilidad Promedio por Usuario",
+            title="Tendencia Semanal de Dispersión (Radio de Giro) y Cobertura (Celdas)",
             xaxis={"title": "Semana", "tickmode": "linear", "tick0": 1, "dtick": 1},
             yaxis={"title": "Celdas únicas por usuario"},
             yaxis2={"title": "Radio de giro (km)", "overlaying": "y", "side": "right"},
             hovermode="x unified",
             legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
         )
+        apply_premium_layout(fig_mob)
         
         # 3. Comparación BAU vs Emergencia
         fig_comp = go.Figure()
@@ -136,29 +190,30 @@ def register_callbacks(app):
                 fig_comp.add_trace(go.Bar(
                     x=["Celdas Únicas", "Radio de Giro (km)"],
                     y=[bau_cells, bau_rg],
-                    name="BAU (Semanas 1-8)",
-                    marker_color="#3498db"
+                    name="Usual (Semanas 1-8)",
+                    marker_color="#64748b"
                 ))
                 fig_comp.add_trace(go.Bar(
                     x=["Celdas Únicas", "Radio de Giro (km)"],
                     y=[emg_cells, emg_rg],
                     name="Emergencia (Semanas 10-11)",
-                    marker_color="#e74c3c"
+                    marker_color="#f43f5e"
                 ))
                 
                 fig_comp.update_layout(
-                    title=f"Comparación BAU vs Emergencia: Celdas Únicas ({pct_cells:+.1f}%) y RG ({pct_rg:+.1f}%)",
+                    title=f"Comparativa de Movilidad: Periodo Regular vs Emergencia (Celdas {pct_cells:+.1f}%, RG {pct_rg:+.1f}%)",
                     barmode="group",
                     yaxis={"title": "Valor promedio"},
                     hovermode="x unified"
                 )
         else:
             fig_comp.update_layout(
-                title="Comparación BAU vs Emergencia (Requiere Dataset 2)",
+                title="Comparativa Regular vs Emergencia (Requiere Dataset 2)",
                 annotations=[{"text": "Este análisis comparativo de periodos solo está disponible en el Dataset 2.",
                                "xref": "paper", "yref": "paper", "x": 0.5, "y": 0.5,
                                "showarrow": False, "font": {"size": 14}}]
             )
+        apply_premium_layout(fig_comp)
             
         return fig_act, fig_mob, fig_comp
 
@@ -176,11 +231,19 @@ def register_callbacks(app):
         if sub.empty:
             fig = go.Figure()
             fig.update_layout(title=f"Sin datos espaciales para la Semana {week}")
+            apply_premium_layout(fig)
             return fig
             
         grid = sub.pivot_table(index="y", columns="x", values="pings", aggfunc="sum", fill_value=0)
-        fig_map = px.imshow(np.log1p(grid), origin="lower", aspect="equal", title=f"Mapa de calor espacial: Semana {week} log(1+pings)")
-        fig_map.update_layout(xaxis_title="x", yaxis_title="y")
+        fig_map = px.imshow(
+            np.log1p(grid), 
+            origin="lower", 
+            aspect="equal", 
+            title=f"Distribución Espacial de Conexiones en la Semana {week} (log)",
+            color_continuous_scale="dense"
+        )
+        fig_map.update_layout(xaxis_title="Coordenada X (Este-Oeste)", yaxis_title="Coordenada Y (Norte-Sur)")
+        apply_premium_layout(fig_map)
         return fig_map
 
     # ── Dashboard Centralizado e Interactivo (Cross-Filtering) ───────────
@@ -253,10 +316,10 @@ def register_callbacks(app):
         emg_f = filters.get("response_type")
         
         colors = {
-            "pings": "#3498db",
-            "users": "#2ecc71",
-            "cells": "#f1c40f",
-            "rg": "#e67e22"
+            "pings": "#4f46e5",    # Indigo
+            "users": "#10b981",    # Emerald
+            "cells": "#f59e0b",    # Amber
+            "rg": "#ef4444"        # Red/Rose
         }
         
         # Initialize KPI default values
@@ -339,24 +402,43 @@ def register_callbacks(app):
                 
         if not spatial_df.empty:
             grid = spatial_df.pivot_table(index="y", columns="x", values="pings", aggfunc="sum", fill_value=0)
-            fig_map = px.imshow(np.log1p(grid), origin="lower", aspect="equal", title="Distribución de Visitas en la Cuadrícula")
+            fig_map = px.imshow(
+                np.log1p(grid), 
+                origin="lower", 
+                aspect="equal", 
+                title="Distribución y Densidad Espacial de la Movilidad",
+                color_continuous_scale="dense"
+            )
             fig_map.update_layout(xaxis_title="Coordenada X (Este-Oeste)", yaxis_title="Coordenada Y (Norte-Sur)", margin={"t": 35, "b": 10, "l": 10, "r": 10})
+            apply_premium_layout(fig_map)
         else:
             fig_map = go.Figure().update_layout(title="Sin datos espaciales")
+            apply_premium_layout(fig_map)
             
         # C. TEMPORAL DAILY LINE CHART
         fig_daily = go.Figure()
         if not daily_df.empty:
-            fig_daily.add_trace(go.Scatter(x=daily_df["day"], y=daily_df["pings"], mode="markers+lines", name="Registros (Pings)", line={"color": colors["pings"]}))
+            fig_daily.add_trace(go.Scatter(
+                x=daily_df["day"], y=daily_df["pings"], 
+                mode="markers+lines", name="Registros (Pings)", 
+                line={"color": colors["pings"], "width": 3},
+                marker={"size": 6}
+            ))
             if "active_users" in daily_df.columns:
-                fig_daily.add_trace(go.Scatter(x=daily_df["day"], y=daily_df["active_users"], mode="markers+lines", name="Usuarios activos", yaxis="y2", line={"color": colors["users"]}))
+                fig_daily.add_trace(go.Scatter(
+                    x=daily_df["day"], y=daily_df["active_users"], 
+                    mode="markers+lines", name="Usuarios activos", 
+                    yaxis="y2", 
+                    line={"color": colors["users"], "width": 3},
+                    marker={"size": 6}
+                ))
             
             if highlight_day is not None and highlight_day in set(daily_df["day"]):
                 y_val = daily_df.loc[daily_df["day"] == highlight_day, "pings"].iloc[0]
-                fig_daily.add_trace(go.Scatter(x=[highlight_day], y=[y_val], mode="markers", marker={"size": 14, "symbol": "diamond", "color": "#e74c3c"}, name="Día seleccionado"))
+                fig_daily.add_trace(go.Scatter(x=[highlight_day], y=[y_val], mode="markers", marker={"size": 14, "symbol": "diamond", "color": "#ef4444"}, name="Día seleccionado"))
                 
         fig_daily.update_layout(
-            title="Evolución Diaria de Registros y Usuarios",
+            title="Evolución Diaria de Conexiones y Actividad de Usuarios",
             xaxis_title="Día de Observación",
             yaxis_title="Volumen de Pings",
             yaxis2={"title": "Usuarios Activos", "overlaying": "y", "side": "right"},
@@ -364,6 +446,7 @@ def register_callbacks(app):
             margin={"t": 35, "b": 35, "l": 40, "r": 40},
             legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1}
         )
+        apply_premium_layout(fig_daily)
         
         # D. MOBILITY SEGMENTS BAR CHART
         segs_global = load_csv(label, "mobility_segments")
@@ -375,14 +458,20 @@ def register_callbacks(app):
             counts["segment"] = pd.Categorical(counts["segment"], categories=order, ordered=True)
             counts = counts.sort_values("segment")
             
+            if seg_f is not None:
+                color_seq = ["#4f46e5" if s == seg_f else "#cbd5e1" for s in order]
+            else:
+                color_seq = ["#64748b", "#3b82f6", "#10b981", "#f59e0b"]
+                
             fig_seg = px.bar(
                 counts, x="segment", y="usuarios",
-                title="Usuarios por Arquetipo de Movilidad",
+                title="Distribución de Usuarios según Arquetipo de Movilidad",
                 color="segment",
                 category_orders={"segment": order},
-                color_discrete_sequence=["#e74c3c" if s == seg_f else "#3498db" for s in order]
+                color_discrete_sequence=color_seq
             )
             fig_seg.update_layout(xaxis_title="Arquetipo", yaxis_title="Usuarios", showlegend=False, margin={"t": 35, "b": 35, "l": 40, "r": 20})
+            apply_premium_layout(fig_seg)
             
         # E. TIMESLOT BAR CHART
         timeslot_df = timeslot.copy()
@@ -392,8 +481,12 @@ def register_callbacks(app):
                 timeslot_df = seg_ts[seg_ts["segment"] == seg_f].copy()
                 timeslot_df["hora"] = timeslot_df["timeslot"].apply(lambda t: f"{int(t)//2:02d}:{'30' if int(t)%2 else '00'}")
                 
-        fig_ts = px.bar(timeslot_df, x="hora", y="pings", title="Actividad por Intervalo Horario") if not timeslot_df.empty else go.Figure()
+        if not timeslot_df.empty:
+            fig_ts = px.bar(timeslot_df, x="hora", y="pings", title="Patrón Horario de Conexiones (Intervalos de 30m)", color_discrete_sequence=["#3b82f6"])
+        else:
+            fig_ts = go.Figure()
         fig_ts.update_layout(xaxis_title="Bloque Horario (Intervalos de 30m)", yaxis_title="Volumen de Pings", margin={"t": 35, "b": 35, "l": 40, "r": 20})
+        apply_premium_layout(fig_ts)
         
         # F. EMERGENCY RESPONSE TYPE BAR CHART
         fig_emg = go.Figure()
@@ -406,17 +499,23 @@ def register_callbacks(app):
                 r_counts["tipo"] = pd.Categorical(r_counts["tipo"], categories=order_r, ordered=True)
                 r_counts = r_counts.sort_values("tipo")
                 
+                if emg_f is not None:
+                    color_seq_r = ["#ef4444" if t == emg_f else "#cbd5e1" for t in order_r]
+                else:
+                    color_seq_r = ["#ef4444", "#10b981", "#3b82f6", "#94a3b8"]
+                    
                 fig_emg = px.bar(
                     r_counts, x="tipo", y="usuarios",
                     title="Distribución del Tipo de Respuesta a la Emergencia",
                     color="tipo",
                     category_orders={"tipo": order_r},
-                    color_discrete_sequence=["#e74c3c" if t == emg_f else "#e67e22" for t in order_r]
+                    color_discrete_sequence=color_seq_r
                 )
                 fig_emg.update_layout(xaxis_title="Tipo de Respuesta (Δ Radio Giro)", yaxis_title="Usuarios", showlegend=False, margin={"t": 35, "b": 35, "l": 40, "r": 20})
+                apply_premium_layout(fig_emg)
         else:
             fig_emg.update_layout(
-                title="Respuesta a Emergencia (Requiere Dataset 2)",
+                title="Respuesta a la Emergencia (Requiere Dataset 2)",
                 annotations=[{
                     "text": "Esta dimensión solo está disponible en el Dataset 2.",
                     "xref": "paper", "yref": "paper", "x": 0.5, "y": 0.5,
@@ -424,6 +523,7 @@ def register_callbacks(app):
                 }],
                 margin={"t": 35, "b": 35, "l": 20, "r": 20}
             )
+            apply_premium_layout(fig_emg)
             
         # G. POI CATEGORIES BAR CHART
         fig_poi = go.Figure()
@@ -466,18 +566,25 @@ def register_callbacks(app):
                         ])
                         
                         top_cats = weighted_df.sort_values("total_poi", ascending=False).head(15).sort_values("total_poi")
-                        fig_poi = px.bar(top_cats, x="total_poi", y="category", orientation="h", title="Frecuencia Ponderada de Categorías POI")
+                        fig_poi = px.bar(
+                            top_cats, x="total_poi", y="category", orientation="h", 
+                            title="Afinidad y Preferencia por Categorías de Puntos de Interés (POI)",
+                            color_discrete_sequence=["#10b981"]
+                        )
                         fig_poi.update_layout(xaxis_title="Afinidad ponderada por pings", yaxis_title="Categorías de Puntos de Interés", margin={"t": 35, "b": 35, "l": 120, "r": 20})
+                        apply_premium_layout(fig_poi)
             except Exception as e:
                 fig_poi.update_layout(
                     title=f"Error cargando categorías POI: {str(e)}",
                     margin={"t": 35, "b": 35, "l": 20, "r": 20}
                 )
+                apply_premium_layout(fig_poi)
         else:
             fig_poi.update_layout(
                 title="Categorías POI no disponibles",
                 margin={"t": 35, "b": 35, "l": 20, "r": 20}
             )
+            apply_premium_layout(fig_poi)
             
         return (
             indicator_text,

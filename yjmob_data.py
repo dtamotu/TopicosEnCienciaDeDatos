@@ -11,8 +11,8 @@ CACHE_DIR = os.path.join(BASE_DIR, "cache_yjmob")
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 DATASETS = {
-    "Dataset 1 - BAU": "yjmob100k-dataset1.csv",
-    "Dataset 2 - BAU + emergencia": "yjmob100k-dataset2.csv"
+    "Dataset 1 - Usual": "yjmob100k-dataset1.csv",
+    "Dataset 2 - Usual + emergencia": "yjmob100k-dataset2.csv"
 }
 
 CHUNKSIZE = 1_000_000
@@ -574,7 +574,12 @@ def prepare_all():
 
 
 def tag(label):
-    return label.replace(" ", "_").replace("-", "_").replace("+", "_")
+    label_map = {
+        "Dataset 1 - Usual": "Dataset 1 - BAU",
+        "Dataset 2 - Usual + emergencia": "Dataset 2 - BAU + emergencia"
+    }
+    mapped = label_map.get(label, label)
+    return mapped.replace(" ", "_").replace("-", "_").replace("+", "_")
 
 
 def load_csv(label, suffix):
@@ -662,8 +667,8 @@ def hypothesis_table(label):
         },
         {
             "hipótesis": "H5: En Dataset 2 la emergencia reduce el radio de giro individual.",
-            "cómo verla": "Emergencia → boxplot de radio de giro BAU vs emergencia.",
-            "criterio simple": "Si la mediana de emergencia baja respecto a BAU, hay contracción espacial descriptiva."
+            "cómo verla": "Emergencia → boxplot de radio de giro Usual vs emergencia.",
+            "criterio simple": "Si la mediana de emergencia baja respecto a Usual, hay contracción espacial descriptiva."
         },
         {
             "hipótesis": "H6: Muchos usuarios pasan una gran proporción de pings en su celda dominante o 'hogar'.",

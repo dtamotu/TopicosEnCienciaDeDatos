@@ -18,7 +18,7 @@ payload = {
     ],
     "inputs": [
         {"id": "current_filters", "property": "data", "value": {"day": None, "segment": None, "response_type": None}},
-        {"id": "dataset", "property": "value", "value": "Dataset 1 - BAU"},
+        {"id": "dataset", "property": "value", "value": "Dataset 1 - Usual"},
         {"id": "exclude27", "property": "value", "value": ["exclude27"]}
     ]
 }
